@@ -1,0 +1,730 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Forno Rosso · Holzofenpizzeria (Demo)</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='16' cy='16' r='15' fill='%23e3ab62'/%3E%3Ccircle cx='16' cy='16' r='12' fill='%23f6cf6e'/%3E%3Ccircle cx='12' cy='12' r='2.2' fill='%23c83227'/%3E%3Ccircle cx='21' cy='14' r='2.2' fill='%23c83227'/%3E%3Ccircle cx='15' cy='21' r='2.2' fill='%23c83227'/%3E%3C/svg%3E">
+  <meta name="description" content="Demo-Website für eine Holzofenpizzeria mit filterbarer Speisekarte und interaktivem Warenkorb.">
+  <style>
+    /* ============================================================
+       Design tokens
+       ============================================================ */
+    :root {
+      --bg: #fbf5eb;
+      --surface: #fffdf8;
+      --ink: #221915;
+      --muted: #6f6258;
+      --border: #eadfce;
+      --red: #c83227;
+      --red-dark: #a8281f;
+      --red-soft: #fdebe8;
+      --green: #2f7a4f;
+      --green-soft: #e6f3ea;
+      --gold: #d99a26;
+      --radius: 14px;
+      --shadow: 0 10px 30px -20px rgba(34, 25, 21, .35);
+      --max: 1080px;
+      --serif: Georgia, "Times New Roman", "Iowan Old Style", serif;
+      --sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    }
+
+    *, *::before, *::after { box-sizing: border-box; }
+    html { scroll-behavior: smooth; scroll-padding-top: 5rem; }
+    body {
+      margin: 0;
+      background: var(--bg);
+      color: var(--ink);
+      font-family: var(--sans);
+      line-height: 1.6;
+      -webkit-font-smoothing: antialiased;
+    }
+    a { color: var(--red); text-decoration: none; }
+    a:hover { text-decoration: underline; text-underline-offset: 3px; }
+    button { font: inherit; cursor: pointer; }
+    :focus-visible { outline: 2px solid var(--red); outline-offset: 3px; border-radius: 4px; }
+
+    .wrap { width: min(100% - 2.5rem, var(--max)); margin-inline: auto; }
+    .skip-link {
+      position: absolute; left: -9999px; top: 0; z-index: 200;
+      background: var(--red); color: #fff; padding: .6rem 1rem;
+    }
+    .skip-link:focus { left: 1rem; top: 1rem; }
+
+    /* ============================================================
+       Header
+       ============================================================ */
+    .site-header {
+      position: sticky; top: 0; z-index: 30;
+      background: rgba(251, 245, 235, .94);
+      backdrop-filter: blur(10px);
+      border-bottom: 1px solid var(--border);
+    }
+    .nav-bar {
+      display: flex; align-items: center; justify-content: space-between;
+      gap: 1rem; min-height: 4.5rem;
+    }
+    .brand { display: inline-flex; align-items: center; gap: .65rem; color: var(--ink); }
+    .brand:hover { text-decoration: none; }
+    .brand-icon {
+      width: 2.2rem; height: 2.2rem; border-radius: 50%;
+      background: var(--red); display: grid; place-items: center;
+    }
+    .brand-text { font-family: var(--serif); font-size: 1.3rem; font-weight: 700; letter-spacing: .01em; }
+    .brand-text small { display: block; font-family: var(--sans); font-size: .65rem; font-weight: 600; text-transform: uppercase; letter-spacing: .14em; color: var(--muted); }
+    .nav-links { display: flex; align-items: center; gap: .2rem; list-style: none; margin: 0; padding: 0; }
+    .nav-links a { color: var(--muted); font-size: .93rem; font-weight: 500; padding: .45rem .75rem; border-radius: 8px; }
+    .nav-links a:hover { color: var(--red); background: var(--red-soft); text-decoration: none; }
+    .nav-actions { display: flex; align-items: center; gap: .5rem; }
+
+    .pill-btn {
+      display: inline-flex; align-items: center; gap: .45rem;
+      padding: .5rem .85rem; border-radius: 999px;
+      border: 1px solid var(--border); background: var(--surface); color: var(--ink);
+      font-size: .85rem; font-weight: 600;
+      transition: border-color .15s ease, background .15s ease, transform .12s ease;
+    }
+    .pill-btn:hover { border-color: var(--red); }
+    .cart-btn { background: var(--red); border-color: var(--red); color: #fff; }
+    .cart-btn:hover { background: var(--red-dark); border-color: var(--red-dark); }
+    .cart-count {
+      display: inline-grid; place-items: center; min-width: 1.35rem; height: 1.35rem;
+      padding: 0 .3rem; border-radius: 999px; background: #fff; color: var(--red);
+      font-size: .75rem; font-weight: 700;
+    }
+
+    .menu-toggle { display: none; }
+
+    /* ============================================================
+       Hero
+       ============================================================ */
+    .hero { padding: 4.5rem 0 4rem; border-bottom: 1px solid var(--border); overflow: hidden; }
+    .hero-grid {
+      display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, .85fr);
+      gap: 3rem; align-items: center;
+    }
+    .eyebrow {
+      display: inline-flex; align-items: center; gap: .5rem;
+      background: var(--green-soft); color: var(--green);
+      font-size: .8rem; font-weight: 700; padding: .35rem .8rem; border-radius: 999px;
+    }
+    h1 {
+      font-family: var(--serif); font-weight: 700;
+      font-size: clamp(2.4rem, 5.5vw, 3.8rem);
+      line-height: 1.08; letter-spacing: -.02em;
+      margin: 1.1rem 0 1rem;
+    }
+    h1 em { font-style: italic; color: var(--red); }
+    .hero-text { color: var(--muted); font-size: 1.08rem; max-width: 52ch; margin: 0 0 1.8rem; }
+    .cta-row { display: flex; flex-wrap: wrap; gap: .8rem; }
+    .btn {
+      display: inline-flex; align-items: center; justify-content: center; gap: .5rem;
+      padding: .8rem 1.35rem; border-radius: 10px;
+      font-weight: 700; font-size: .95rem;
+      border: 1px solid var(--border); background: var(--surface); color: var(--ink);
+      transition: background .15s ease, border-color .15s ease, transform .12s ease;
+    }
+    .btn:hover { text-decoration: none; border-color: var(--red); transform: translateY(-1px); }
+    .btn-red { background: var(--red); border-color: var(--red); color: #fff; }
+    .btn-red:hover { background: var(--red-dark); border-color: var(--red-dark); }
+
+    .hero-facts { display: flex; flex-wrap: wrap; gap: 1.5rem; margin-top: 2.4rem; }
+    .hero-facts div strong { display: block; font-family: var(--serif); font-size: 1.4rem; color: var(--red); line-height: 1.1; }
+    .hero-facts div span { font-size: .82rem; color: var(--muted); }
+
+    .pizza-stage { position: relative; display: grid; place-items: center; }
+    .pizza-art { width: min(100%, 360px); height: auto; filter: drop-shadow(0 22px 30px rgba(80, 35, 15, .22)); }
+    .offer-tag {
+      position: absolute; bottom: 1rem; right: 0;
+      background: var(--gold); color: #23180a;
+      padding: .65rem 1rem; border-radius: 12px;
+      box-shadow: var(--shadow); font-size: .8rem; font-weight: 700; max-width: 190px;
+      transform: rotate(-4deg);
+    }
+    .offer-tag strong { display: block; font-size: .95rem; }
+
+    /* ============================================================
+       Sections
+       ============================================================ */
+    section { padding: 4.2rem 0; }
+    .section-head { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 1rem; margin-bottom: 1.8rem; }
+    h2 { font-family: var(--serif); font-size: clamp(1.7rem, 3.5vw, 2.3rem); margin: 0; line-height: 1.2; }
+    .section-sub { color: var(--muted); margin: .4rem 0 0; font-size: .95rem; }
+
+    /* Menu tabs */
+    .tabs { display: flex; flex-wrap: wrap; gap: .5rem; margin-bottom: 1.8rem; }
+    .tab {
+      padding: .5rem 1rem; border-radius: 999px;
+      border: 1px solid var(--border); background: var(--surface); color: var(--muted);
+      font-size: .88rem; font-weight: 600;
+    }
+    .tab[aria-selected="true"] { background: var(--ink); border-color: var(--ink); color: #fff; }
+
+    .menu-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(290px, 1fr)); gap: 1.1rem; }
+    .dish {
+      display: flex; flex-direction: column;
+      background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius);
+      padding: 1.3rem; box-shadow: 0 2px 0 var(--border);
+      transition: border-color .15s ease, transform .15s ease, box-shadow .15s ease;
+    }
+    .dish:hover { border-color: var(--red); transform: translateY(-2px); box-shadow: var(--shadow); }
+    .dish-top { display: flex; align-items: flex-start; justify-content: space-between; gap: 1rem; }
+    .dish h3 { font-family: var(--serif); font-size: 1.25rem; margin: 0; }
+    .price { font-family: var(--serif); font-size: 1.2rem; font-weight: 700; color: var(--red); white-space: nowrap; }
+    .dish p { color: var(--muted); font-size: .91rem; margin: .45rem 0 .8rem; flex: 1; }
+    .dish-tags { display: flex; flex-wrap: wrap; gap: .35rem; margin-bottom: 1rem; min-height: 1.3rem; }
+    .dish-tag {
+      font-size: .7rem; font-weight: 700; padding: .15rem .5rem; border-radius: 5px;
+      background: var(--green-soft); color: var(--green);
+    }
+    .dish-tag.spicy { background: var(--red-soft); color: var(--red); }
+    .dish-foot { display: flex; align-items: center; justify-content: space-between; gap: .75rem; }
+    .dish-badge { font-size: .75rem; color: var(--muted); }
+    .add-btn {
+      padding: .42rem .8rem; border-radius: 8px;
+      border: 1px solid var(--red); background: transparent; color: var(--red);
+      font-size: .82rem; font-weight: 700;
+      transition: background .15s ease, color .15s ease;
+    }
+    .add-btn:hover { background: var(--red); color: #fff; }
+
+    /* About / Teig */
+    .about-band { background: var(--ink); color: #fbf5eb; border-radius: 22px; padding: 3rem clamp(1.4rem, 4vw, 3rem); }
+    .about-band h2 { color: #fff; }
+    .about-band .section-sub { color: #c9bdb4; }
+    .value-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 1.5rem; margin-top: 2rem; }
+    .value-card { border-top: 2px solid var(--red); padding-top: 1rem; }
+    .value-card h3 { font-family: var(--serif); font-size: 1.15rem; margin: 0 0 .4rem; color: #fff; }
+    .value-card p { margin: 0; color: #c9bdb4; font-size: .92rem; }
+
+    /* Contact / Hours */
+    .contact-grid { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, .9fr); gap: 2rem; align-items: start; }
+    .card {
+      background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius);
+      padding: 1.6rem; box-shadow: 0 2px 0 var(--border);
+    }
+    .card h3 { font-family: var(--serif); font-size: 1.3rem; margin: 0 0 1rem; }
+    .hours-list { list-style: none; margin: 0; padding: 0; }
+    .hours-list li { display: flex; justify-content: space-between; gap: 1rem; padding: .5rem 0; border-bottom: 1px dashed var(--border); font-size: .92rem; }
+    .hours-list li:last-child { border-bottom: 0; }
+    .hours-list .closed { color: var(--red); font-weight: 600; }
+    .info-list { list-style: none; margin: 0; padding: 0; font-size: .95rem; }
+    .info-list li { margin-bottom: .7rem; }
+    .info-list .label { display: block; font-size: .72rem; text-transform: uppercase; letter-spacing: .1em; color: var(--muted); font-weight: 700; }
+
+    .demo-notice {
+      margin-top: 1.5rem; font-size: .82rem; color: var(--muted);
+      background: var(--red-soft); padding: .8rem 1rem; border-radius: 10px;
+    }
+    footer { padding: 2rem 0 3rem; border-top: 1px solid var(--border); color: var(--muted); font-size: .85rem; }
+    .footer-bar { display: flex; flex-wrap: wrap; justify-content: space-between; gap: .75rem; }
+
+    /* ============================================================
+       Cart drawer
+       ============================================================ */
+    .overlay {
+      position: fixed; inset: 0; z-index: 90;
+      background: rgba(20, 14, 10, .45);
+      opacity: 0; visibility: hidden; transition: opacity .2s ease, visibility .2s ease;
+    }
+    .overlay.open { opacity: 1; visibility: visible; }
+    .drawer {
+      position: fixed; top: 0; right: 0; bottom: 0; z-index: 100;
+      width: min(100%, 400px);
+      background: var(--surface);
+      display: flex; flex-direction: column;
+      transform: translateX(100%); transition: transform .25s ease;
+      box-shadow: -12px 0 40px rgba(0, 0, 0, .18);
+    }
+    .drawer.open { transform: translateX(0); }
+    .drawer-head {
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 1.2rem 1.3rem; border-bottom: 1px solid var(--border);
+    }
+    .drawer-head h2 { font-size: 1.4rem; }
+    .close-btn {
+      width: 2.1rem; height: 2.1rem; border-radius: 8px;
+      border: 1px solid var(--border); background: transparent; color: var(--ink); font-size: 1.1rem;
+    }
+    .drawer-body { flex: 1; overflow-y: auto; padding: 1.1rem 1.3rem; }
+    .cart-item {
+      display: flex; align-items: center; justify-content: space-between; gap: .8rem;
+      padding: .75rem 0; border-bottom: 1px solid var(--border);
+    }
+    .cart-item-name { font-weight: 600; font-size: .94rem; }
+    .cart-item-price { font-size: .82rem; color: var(--muted); }
+    .qty-ctrl { display: flex; align-items: center; gap: .5rem; }
+    .qty-btn {
+      width: 1.85rem; height: 1.85rem; border-radius: 6px;
+      border: 1px solid var(--border); background: var(--bg); color: var(--ink);
+      font-weight: 700; line-height: 1;
+    }
+    .qty-btn:hover { border-color: var(--red); }
+    .qty-num { min-width: 1.2rem; text-align: center; font-weight: 700; font-size: .9rem; }
+    .cart-empty { text-align: center; color: var(--muted); padding: 3rem 0; }
+    .cart-empty span { font-size: 2.5rem; display: block; margin-bottom: .6rem; }
+
+    .drawer-foot { padding: 1.2rem 1.3rem; border-top: 1px solid var(--border); background: var(--bg); }
+    .total-row { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: .9rem; font-weight: 700; }
+    .total-row .amount { font-family: var(--serif); font-size: 1.5rem; color: var(--red); }
+    .full-btn { width: 100%; }
+    .drawer-foot .btn-red:disabled { background: #cbbfb4; border-color: #cbbfb4; cursor: not-allowed; }
+
+    .success-box { text-align: center; padding: 2.5rem .5rem; }
+    .success-box .check {
+      width: 3.5rem; height: 3.5rem; margin: 0 auto 1rem; border-radius: 50%;
+      background: var(--green-soft); color: var(--green);
+      display: grid; place-items: center; font-size: 1.8rem;
+    }
+    .success-box h3 { font-family: var(--serif); font-size: 1.4rem; margin: 0 0 .5rem; }
+    .success-box p { color: var(--muted); font-size: .92rem; margin: 0 0 1.2rem; }
+
+    /* Toast */
+    .toast {
+      position: fixed; bottom: 1.2rem; left: 50%; transform: translate(-50%, 20px); z-index: 120;
+      background: var(--ink); color: #fff; padding: .65rem 1.1rem; border-radius: 999px;
+      font-size: .86rem; font-weight: 600; opacity: 0; pointer-events: none;
+      transition: opacity .2s ease, transform .2s ease;
+    }
+    .toast.show { opacity: 1; transform: translate(-50%, 0); }
+
+    @media (max-width: 860px) {
+      .hero-grid { grid-template-columns: 1fr; gap: 2.5rem; }
+      .pizza-stage { order: -1; }
+      .pizza-art { width: min(70%, 260px); }
+      .offer-tag { right: 1rem; bottom: 0; }
+      .contact-grid { grid-template-columns: 1fr; }
+    }
+    @media (max-width: 720px) {
+      .menu-toggle { display: inline-flex; }
+      .nav-links {
+        display: none; position: absolute; top: 100%; left: 0; right: 0;
+        flex-direction: column; align-items: stretch; gap: .15rem;
+        padding: .75rem 1.25rem 1rem; background: var(--bg); border-bottom: 1px solid var(--border);
+      }
+      .nav-links.open { display: flex; }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      html { scroll-behavior: auto; }
+      *, *::before, *::after { transition: none !important; }
+    }
+  </style>
+</head>
+<body>
+  <a class="skip-link" href="#main">Zum Inhalt springen</a>
+
+  <header class="site-header">
+    <div class="wrap nav-bar">
+      <a class="brand" href="#top" aria-label="Forno Rosso Startseite">
+        <span class="brand-icon" aria-hidden="true">
+          <svg width="24" height="24" viewBox="0 0 24 24" fill="none">
+            <path d="M12 3L3 19h18L12 3z" fill="#f7c35f"/>
+            <path d="M6.5 15.5h11l1.5 3.5H5l1.5-3.5z" fill="#d9a05b"/>
+            <circle cx="12" cy="11" r="1.6" fill="#c83227"/>
+            <circle cx="9.5" cy="14" r="1.2" fill="#c83227"/>
+            <circle cx="14.5" cy="14" r="1.2" fill="#c83227"/>
+          </svg>
+        </span>
+        <span class="brand-text">Forno Rosso<small>Pizzeria &amp; Trattoria</small></span>
+      </a>
+
+      <nav aria-label="Hauptnavigation">
+        <ul class="nav-links" id="nav-links">
+          <li><a href="#menu">Speisekarte</a></li>
+          <li><a href="#about">Über uns</a></li>
+          <li><a href="#contact">Öffnungszeiten</a></li>
+        </ul>
+      </nav>
+
+      <div class="nav-actions">
+        <button class="pill-btn cart-btn" id="cart-open" type="button" aria-label="Warenkorb öffnen">
+          <span>Korb</span> <span class="cart-count" id="cart-count">0</span>
+        </button>
+        <button class="pill-btn menu-toggle" id="menu-toggle" type="button" aria-label="Menü öffnen" aria-expanded="false" aria-controls="nav-links">☰</button>
+      </div>
+    </div>
+  </header>
+
+  <main id="main">
+    <!-- HERO -->
+    <section class="hero" id="top">
+      <div class="wrap hero-grid">
+        <div>
+          <span class="eyebrow">🌿 Frischer Steinofen · Mitten in Musterstadt</span>
+          <h1>Pizza aus dem <em>Holzofen</em>, wie in Neapel.</h1>
+          <p class="hero-text">
+            48 Stunden gereifter Teig, Tomaten aus San Marzano und Mozzarella, der im Ofen schmilzt.
+            Bei uns kommt jede Pizza bei 450 °C auf den Stein – knusprig am Rand, weich in der Mitte.
+          </p>
+          <div class="cta-row">
+            <a class="btn btn-red" href="#menu">Speisekarte ansehen</a>
+            <a class="btn" href="#contact">Tisch reservieren</a>
+          </div>
+          <div class="hero-facts">
+            <div><strong>450 °C</strong><span>Holzofen-Temperatur</span></div>
+            <div><strong>90 Sek.</strong><span>Backzeit pro Pizza</span></div>
+            <div><strong>48 h</strong><span>Teigführung</span></div>
+          </div>
+        </div>
+
+        <div class="pizza-stage" aria-hidden="true">
+          <!-- Inline SVG Margherita – keine externen Bilder nötig -->
+          <svg class="pizza-art" viewBox="0 0 300 300">
+            <circle cx="150" cy="150" r="145" fill="#d99a4e"/>
+            <circle cx="150" cy="150" r="138" fill="#e3ab62"/>
+            <circle cx="150" cy="150" r="122" fill="#c83227"/>
+            <circle cx="150" cy="150" r="115" fill="#f6cf6e"/>
+            <circle cx="110" cy="100" r="24" fill="#fff5dc" opacity=".85"/>
+            <circle cx="195" cy="115" r="28" fill="#fff5dc" opacity=".85"/>
+            <circle cx="150" cy="190" r="26" fill="#fff5dc" opacity=".85"/>
+            <circle cx="95" cy="180" r="18" fill="#fff5dc" opacity=".8"/>
+            <circle cx="205" cy="195" r="18" fill="#fff5dc" opacity=".8"/>
+            <g fill="#2f7a4f">
+              <ellipse cx="120" cy="135" rx="16" ry="8" transform="rotate(-30 120 135)"/>
+              <ellipse cx="185" cy="165" rx="17" ry="8" transform="rotate(25 185 165)"/>
+              <ellipse cx="155" cy="90" rx="14" ry="7" transform="rotate(15 155 90)"/>
+              <ellipse cx="110" cy="215" rx="14" ry="7" transform="rotate(-20 110 215)"/>
+              <ellipse cx="212" cy="140" rx="13" ry="6" transform="rotate(40 212 140)"/>
+            </g>
+            <g stroke="#c98f45" stroke-width="2" opacity=".5">
+              <line x1="150" y1="150" x2="150" y2="12"/>
+              <line x1="150" y1="150" x2="269" y2="81"/>
+              <line x1="150" y1="150" x2="269" y2="219"/>
+              <line x1="150" y1="150" x2="150" y2="288"/>
+              <line x1="150" y1="150" x2="31" y2="219"/>
+              <line x1="150" y1="150" x2="31" y2="81"/>
+            </g>
+          </svg>
+          <div class="offer-tag">
+            <span>Angebot der Woche</span>
+            <strong>Margherita + Cola: 11,90 €</strong>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- SPEISEKARTE -->
+    <section id="menu" aria-labelledby="menu-title">
+      <div class="wrap">
+        <div class="section-head">
+          <div>
+            <h2 id="menu-title">Unsere Speisekarte</h2>
+            <p class="section-sub">Alle Pizzen in 32 cm – mit Liefer- oder Abhol-Service (Demo).</p>
+          </div>
+        </div>
+
+        <div class="tabs" role="tablist" aria-label="Menü-Kategorien">
+          <button class="tab" type="button" role="tab" aria-selected="true" data-cat="all">Alle</button>
+          <button class="tab" type="button" role="tab" aria-selected="false" data-cat="classica">Pizza Classica</button>
+          <button class="tab" type="button" role="tab" aria-selected="false" data-cat="speciale">Pizza Speciale</button>
+          <button class="tab" type="button" role="tab" aria-selected="false" data-cat="dolci">Antipasti &amp; Dolci</button>
+        </div>
+
+        <div class="menu-grid" id="menu-grid"></div>
+      </div>
+    </section>
+
+    <!-- ÜBER UNS -->
+    <section id="about" aria-labelledby="about-title" style="padding-top: 0;">
+      <div class="wrap">
+        <div class="about-band">
+          <h2 id="about-title">Warum unsere Pizza anders schmeckt</h2>
+          <p class="section-sub">Wir machen wenig, dafür mit Zeit und guten Zutaten.</p>
+          <div class="value-grid">
+            <div class="value-card">
+              <h3>48 Stunden Teig</h3>
+              <p>Unser Teig geht langsam bei niedriger Temperatur – dadurch wird er luftig, leicht verdaulich und bekommt sein typisches Röstaroma.</p>
+            </div>
+            <div class="value-card">
+              <h3>Zutaten aus Italien</h3>
+              <p>San-Marzano-Tomaten, Fior di Latte und frisches Basilikum kommen direkt von kleinen Produzenten aus Kampanien.</p>
+            </div>
+            <div class="value-card">
+              <h3>Buche im Ofen</h3>
+              <p>Wir backen mit Buchenholz bei 450 °C. Keine Mikrowelle, keine Tiefkühlpizzen – nur Handarbeit.</p>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ÖFFNUNGSZEITEN & KONTAKT -->
+    <section id="contact" aria-labelledby="contact-title" style="padding-top: 0;">
+      <div class="wrap">
+        <div class="section-head">
+          <div>
+            <h2 id="contact-title">Besuch uns</h2>
+            <p class="section-sub">Reservierung am einfachsten telefonisch – wir rufen gerne zurück.</p>
+          </div>
+        </div>
+
+        <div class="contact-grid">
+          <div class="card">
+            <h3>Öffnungszeiten</h3>
+            <ul class="hours-list">
+              <li><span>Montag</span><span class="closed">Ruhetag</span></li>
+              <li><span>Dienstag – Donnerstag</span><span>17:00 – 22:00</span></li>
+              <li><span>Freitag</span><span>17:00 – 23:00</span></li>
+              <li><span>Samstag</span><span>12:00 – 23:00</span></li>
+              <li><span>Sonntag</span><span>12:00 – 21:00</span></li>
+            </ul>
+          </div>
+          <div class="card">
+            <h3>Forno Rosso</h3>
+            <ul class="info-list">
+              <li><span class="label">Adresse (fiktiv)</span>Musterstraße 12, 99817 Musterstadt</li>
+              <li><span class="label">Telefon (Demo)</span><a href="tel:+493691000000">03691 / 000 00</a></li>
+              <li><span class="label">Instagram</span>@fornorosso.demo</li>
+            </ul>
+            <div class="demo-notice">
+              Hinweis: Dies ist eine fiktive Beispiel-Seite für ein Portfolio. Es wird nichts bestellt und keine Zahlung ausgelöst.
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer>
+    <div class="wrap footer-bar">
+      <span>© <span id="year"></span> Forno Rosso · Beispiel-Restaurant (fiktiv)</span>
+      <span>Portfolio-Demo · HTML, CSS &amp; JavaScript</span>
+    </div>
+  </footer>
+
+  <!-- WARENKORB -->
+  <div class="overlay" id="overlay"></div>
+  <aside class="drawer" id="cart-drawer" role="dialog" aria-modal="true" aria-labelledby="cart-title" aria-hidden="true">
+    <div class="drawer-head">
+      <h2 id="cart-title">Deine Bestellung</h2>
+      <button class="close-btn" id="cart-close" type="button" aria-label="Warenkorb schließen">✕</button>
+    </div>
+    <div class="drawer-body" id="cart-body"></div>
+    <div class="drawer-foot" id="cart-foot">
+      <div class="total-row">
+        <span>Summe</span>
+        <span class="amount" id="cart-total">0,00 €</span>
+      </div>
+      <button class="btn btn-red full-btn" id="checkout-btn" type="button" disabled>Bestellung simulieren</button>
+    </div>
+  </aside>
+
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+  <script>
+    (function () {
+      // Gerichte: id = eindeutiger Name, cat = Kategorie, tags = veg / vegan / spicy
+      const MENU = [
+        { id: 'margherita', cat: 'classica', price: 8.5, tags: ['veg'], name: 'Pizza Margherita', desc: 'Tomatensauce, Fior di Latte, frisches Basilikum, Olivenöl extra vergine.' },
+        { id: 'salami', cat: 'classica', price: 10.5, tags: ['spicy'], name: 'Pizza Diavola', desc: 'Scharfe Salami, Tomatensauce, Mozzarella und ein Hauch Peperoncino.' },
+        { id: 'funghi', cat: 'classica', price: 10.0, tags: ['veg'], name: 'Pizza Funghi', desc: 'Frische Champignons, Mozzarella, Petersilie und Knoblauchöl.' },
+        { id: 'marinara', cat: 'classica', price: 8.0, tags: ['vegan'], name: 'Pizza Marinara', desc: 'Tomatensauce, Knoblauch, Oregano und Olivenöl – ganz ohne Käse.' },
+        { id: 'bufala', cat: 'speciale', price: 13.5, tags: ['veg'], name: 'Bufala e Pomodoro', desc: 'Büffelmozzarella, Cherrytomaten, Basilikumpesto und Rucola.' },
+        { id: 'tartufo', cat: 'speciale', price: 14.5, tags: [], name: 'Crema al Tartufo', desc: 'Trüffel-Sahnebasis, Pilze, Mozzarella und gereifter Parmesan.' },
+        { id: 'capricciosa', cat: 'speciale', price: 12.5, tags: [], name: 'Capricciosa', desc: 'Schinken, Artischocken, Champignons, Oliven und Mozzarella.' },
+        { id: 'burrata', cat: 'speciale', price: 14.0, tags: ['veg'], name: 'Burrata Speciale', desc: 'Ganze Burrata, San-Marzano-Tomaten, Basilikum und Balsamico.' },
+        { id: 'bruschetta', cat: 'dolci', price: 6.5, tags: ['vegan'], name: 'Bruschetta al Pomodoro', desc: 'Geröstetes Brot mit gewürfelten Tomaten, Knoblauch und Basilikum.' },
+        { id: 'insalata', cat: 'dolci', price: 7.5, tags: ['veg'], name: 'Insalata Caprese', desc: 'Tomaten, Mozzarella, Basilikum und hausgemachtes Pesto.' },
+        { id: 'tiramisu', cat: 'dolci', price: 5.5, tags: ['veg'], name: 'Tiramisù della Casa', desc: 'Mit Espresso, Mascarpone und Kakao – hausgemacht.' },
+        { id: 'panna', cat: 'dolci', price: 5.0, tags: ['veg'], name: 'Panna Cotta', desc: 'Vanille-Panna-Cotta mit warmem Beerenkompott.' }
+      ];
+
+      const TAG_LABELS = { veg: 'Vegetarisch', vegan: 'Vegan', spicy: 'Scharf' };
+
+      let activeCat = 'all';
+      const cart = new Map(); // id -> Menge
+      let orderPlaced = false;
+
+      const menuGrid = document.getElementById('menu-grid');
+      const cartDrawer = document.getElementById('cart-drawer');
+      const overlay = document.getElementById('overlay');
+      const cartBody = document.getElementById('cart-body');
+      const cartFoot = document.getElementById('cart-foot');
+      const cartCount = document.getElementById('cart-count');
+      const cartTotal = document.getElementById('cart-total');
+      const checkoutBtn = document.getElementById('checkout-btn');
+      const toast = document.getElementById('toast');
+
+      // Preis im deutschen Format: z. B. 10,50 €
+      const euroFormatter = new Intl.NumberFormat('de-DE', { style: 'currency', currency: 'EUR' });
+      function money(value) { return euroFormatter.format(value); }
+
+      function renderMenu() {
+        const items = MENU.filter(function (m) { return activeCat === 'all' || m.cat === activeCat; });
+        menuGrid.innerHTML = items.map(function (m) {
+          const tags = m.tags.map(function (tag) {
+            const cls = tag === 'spicy' ? 'dish-tag spicy' : 'dish-tag';
+            return '<span class="' + cls + '">' + TAG_LABELS[tag] + '</span>';
+          }).join('');
+          return (
+            '<article class="dish">' +
+              '<div class="dish-top"><h3>' + m.name + '</h3><span class="price">' + money(m.price) + '</span></div>' +
+              '<p>' + m.desc + '</p>' +
+              '<div class="dish-tags">' + tags + '</div>' +
+              '<div class="dish-foot">' +
+                '<span class="dish-badge">' + (m.cat === 'dolci' ? 'Forno Rosso' : '32 cm · 450 °C') + '</span>' +
+                '<button type="button" class="add-btn" data-add="' + m.id + '">+ Korb</button>' +
+              '</div>' +
+            '</article>'
+          );
+        }).join('');
+      }
+
+      function cartSize() {
+        let sum = 0;
+        cart.forEach(function (q) { sum += q; });
+        return sum;
+      }
+
+      function cartSum() {
+        let sum = 0;
+        cart.forEach(function (q, id) {
+          const item = MENU.find(function (m) { return m.id === id; });
+          if (item) sum += item.price * q;
+        });
+        return sum;
+      }
+
+      function renderCart() {
+        cartCount.textContent = cartSize();
+        cartTotal.textContent = money(cartSum());
+        checkoutBtn.disabled = cart.size === 0 || orderPlaced;
+        cartFoot.style.display = orderPlaced ? 'none' : 'block';
+
+        if (orderPlaced) {
+          const orderNo = '#FR-' + Math.floor(1000 + Math.random() * 9000);
+          cartBody.innerHTML =
+            '<div class="success-box">' +
+              '<div class="check">✓</div>' +
+              '<h3>Grazie! Bestellung eingegangen 🍕</h3>' +
+              '<p>Deine Simulations-Bestellung ist fertig. Das ist eine Demo – es wird keine echte Bestellung ausgelöst.</p>' +
+              '<p><strong>Bestellnummer: ' + orderNo + '</strong><br>Abholbereit in ca. 20 Minuten (Demo).</p>' +
+              '<button type="button" class="btn btn-red" id="cart-reset">Zurück zur Speisekarte</button>' +
+            '</div>';
+          document.getElementById('cart-reset').addEventListener('click', function () {
+            orderPlaced = false;
+            cart.clear();
+            closeCart();
+            renderCart();
+          });
+          return;
+        }
+
+        if (cart.size === 0) {
+          cartBody.innerHTML =
+            '<div class="cart-empty"><span aria-hidden="true">🍕</span><strong>Dein Korb ist noch leer.</strong><br><small>Such dir etwas Leckeres aus der Speisekarte aus.</small></div>';
+          return;
+        }
+
+        let html = '';
+        cart.forEach(function (qty, id) {
+          const item = MENU.find(function (m) { return m.id === id; });
+          if (!item) return;
+          html +=
+            '<div class="cart-item">' +
+              '<div><div class="cart-item-name">' + item.name + '</div>' +
+              '<div class="cart-item-price">' + money(item.price * qty) + '</div></div>' +
+              '<div class="qty-ctrl">' +
+                '<button type="button" class="qty-btn" data-dec="' + id + '" aria-label="Menge verringern">−</button>' +
+                '<span class="qty-num">' + qty + '</span>' +
+                '<button type="button" class="qty-btn" data-inc="' + id + '" aria-label="Menge erhöhen">+</button>' +
+              '</div>' +
+            '</div>';
+        });
+        cartBody.innerHTML = html;
+      }
+
+      let toastTimer;
+      function showToast(msg) {
+        toast.textContent = msg;
+        toast.classList.add('show');
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(function () { toast.classList.remove('show'); }, 1800);
+      }
+
+      function openCart() {
+        overlay.classList.add('open');
+        cartDrawer.classList.add('open');
+        cartDrawer.setAttribute('aria-hidden', 'false');
+        document.getElementById('cart-close').focus();
+      }
+
+      function closeCart() {
+        overlay.classList.remove('open');
+        cartDrawer.classList.remove('open');
+        cartDrawer.setAttribute('aria-hidden', 'true');
+      }
+
+      // „+ Korb“-Buttons (Event Delegation)
+      menuGrid.addEventListener('click', function (e) {
+        const btn = e.target.closest('[data-add]');
+        if (!btn) return;
+        const id = btn.dataset.add;
+        cart.set(id, (cart.get(id) || 0) + 1);
+        renderCart();
+        const item = MENU.find(function (m) { return m.id === id; });
+        showToast('🍕 ' + (item ? item.name : '') + ' – hinzugefügt!');
+      });
+
+      // Mengen-Buttons im Warenkorb
+      cartBody.addEventListener('click', function (e) {
+        const inc = e.target.closest('[data-inc]');
+        const dec = e.target.closest('[data-dec]');
+        if (inc) {
+          const id = inc.dataset.inc;
+          cart.set(id, (cart.get(id) || 0) + 1);
+          renderCart();
+        } else if (dec) {
+          const id = dec.dataset.dec;
+          const next = (cart.get(id) || 0) - 1;
+          if (next <= 0) cart.delete(id); else cart.set(id, next);
+          renderCart();
+        }
+      });
+
+      // Kategorie-Filter
+      document.querySelectorAll('.tab').forEach(function (tab) {
+        tab.addEventListener('click', function () {
+          activeCat = tab.dataset.cat;
+          document.querySelectorAll('.tab').forEach(function (other) {
+            other.setAttribute('aria-selected', String(other === tab));
+          });
+          renderMenu();
+        });
+      });
+
+      // Warenkorb öffnen / schließen
+      document.getElementById('cart-open').addEventListener('click', openCart);
+      document.getElementById('cart-close').addEventListener('click', closeCart);
+      overlay.addEventListener('click', closeCart);
+      document.addEventListener('keydown', function (e) {
+        if (e.key === 'Escape') closeCart();
+      });
+
+      checkoutBtn.addEventListener('click', function () {
+        if (cart.size === 0) return;
+        orderPlaced = true;
+        renderCart();
+      });
+
+      // Mobile Navigation
+      const menuBtn = document.getElementById('menu-toggle');
+      const navLinks = document.getElementById('nav-links');
+      menuBtn.addEventListener('click', function () {
+        const open = navLinks.classList.toggle('open');
+        menuBtn.setAttribute('aria-expanded', String(open));
+      });
+      navLinks.querySelectorAll('a').forEach(function (link) {
+        link.addEventListener('click', function () {
+          navLinks.classList.remove('open');
+          menuBtn.setAttribute('aria-expanded', 'false');
+        });
+      });
+
+      document.getElementById('year').textContent = new Date().getFullYear();
+      renderMenu();
+      renderCart();
+    })();
+  </script>
+</body>
+</html>
